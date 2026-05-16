@@ -1,0 +1,308 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Glibbed Viewer</title>
+  <style>
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: #1a1a1a; color: #888;
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow: hidden;
+    }
+    #viewer-container { position: absolute; inset: 0; }
+    babylon { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+    babylon canvas { width: 100% !important; height: 100% !important; display: block; }
+    #placeholder {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      pointer-events: none; font-size: 14px; z-index: 1;
+    }
+    body.has-model #placeholder { display: none; }
+  </style>
+  <script src="babylon.viewer.js"></script>
+</head>
+<body>
+  <div id="placeholder">Open a .glb to begin</div>
+  <div id="viewer-container"></div>
+  <script>
+    'use strict';
+
+    let currentMSAA = true;
+    let pendingTargets = [];        // [{index, name}]
+    let highlightedMeshes = [];
+
+    function getActiveTag() { return document.querySelector('babylon'); }
+
+    function getViewer(tag) {
+      if (!window.BabylonViewer || !BabylonViewer.viewerManager) return null;
+      const fn = BabylonViewer.viewerManager.getViewerByHTMLElement;
+      try { return fn ? fn.call(BabylonViewer.viewerManager, tag) : null; }
+      catch (e) { return null; }
+    }
+    function getActiveViewer() {
+      const t = getActiveTag();
+      return t ? getViewer(t) : null;
+    }
+    function getActiveScene() {
+      const v = getActiveViewer();
+      return v && v.sceneManager && v.sceneManager.scene;
+    }
+
+    // ---------- Model lifecycle ----------
+
+    function makeViewer(modelUrl) {
+      const container = document.getElementById('viewer-container');
+      container.innerHTML = '';
+      highlightedMeshes = [];
+      const tag = document.createElement('babylon');
+      if (modelUrl) tag.setAttribute('model', modelUrl);
+      tag.setAttribute('camera-orbit', '0 70 5');
+      const dpr = window.devicePixelRatio || 1;
+      tag.setAttribute('hardware-resolution', String(1 / dpr));
+      tag.setAttribute('antialiasing', currentMSAA ? 'true' : 'false');
+      container.appendChild(tag);
+      if (window.BabylonViewer && BabylonViewer.InitTags) {
+        BabylonViewer.InitTags('babylon');
+      }
+      attachViewer(tag);
+    }
+
+    function attachViewer(tag) {
+      let tries = 0;
+      const tick = function () {
+        const v = getViewer(tag);
+        if (v) { onViewerReady(v); return; }
+        if (tries++ < 200) setTimeout(tick, 50);
+      };
+      tick();
+    }
+
+    function onViewerReady(viewer) {
+      try {
+        if (viewer.engine) {
+          const dpr = window.devicePixelRatio || 1;
+          viewer.engine.setHardwareScalingLevel(1 / dpr);
+          viewer.engine.resize();
+        }
+      } catch (e) { console.warn('glb: tune failed', e); }
+
+      const trySceneSetup = function () {
+        const scene = viewer.sceneManager && viewer.sceneManager.scene;
+        if (scene) {
+          installPicker(scene);
+          const camera = viewer.sceneManager.camera;
+          if (camera && currentMSAA) {
+            try { if ('samples' in camera) camera.samples = 4; } catch (e) {}
+          }
+          return true;
+        }
+        return false;
+      };
+      if (!trySceneSetup() && viewer.onSceneInitObservable) {
+        viewer.onSceneInitObservable.add(trySceneSetup);
+      }
+      if (viewer.onModelLoadedObservable) {
+        viewer.onModelLoadedObservable.add(function () {
+          const scene = viewer.sceneManager && viewer.sceneManager.scene;
+          if (scene) {
+            installPicker(scene);
+            dumpSceneOnce(scene);
+            applyHighlight();
+          }
+        });
+      }
+    }
+
+    let __dumped = false;
+    function dumpSceneOnce(scene) {
+      if (__dumped) return;
+      __dumped = true;
+      console.log('glb: scene loaded.',
+                  (scene.transformNodes || []).length, 'transformNodes,',
+                  (scene.meshes || []).length, 'meshes');
+      const all = (scene.transformNodes || []).concat(scene.meshes || []);
+      const sample = all.slice(0, 8).map(function (n) {
+        return { name: n.name, id: n.id, parent: n.parent && n.parent.name,
+                 _index: n._index, hasGltfMeta: !!(n.metadata && n.metadata.gltf) };
+      });
+      console.log('glb: first 8 scene objects:', sample);
+    }
+
+    // ---------- Highlight (name-based) ----------
+
+    function findNodeByName(scene, name, indexHint) {
+      if (!name) return null;
+      // Refuse to match the loader's root wrapper — it contains everything and
+      // would always over-highlight.
+      if (name === '__root__') return null;
+      let n = scene.getTransformNodeByName(name);
+      if (n && n.name !== '__root__') return n;
+      n = scene.getMeshByName(name);
+      if (n) return n;
+      if (typeof scene.getNodeByName === 'function') {
+        n = scene.getNodeByName(name);
+        if (n && n.name !== '__root__') return n;
+      }
+      if (typeof indexHint === 'number') {
+        const fallbacks = ['node' + indexHint, 'Node' + indexHint];
+        for (const fb of fallbacks) {
+          n = scene.getTransformNodeByName(fb) || scene.getMeshByName(fb);
+          if (n && n.name !== '__root__') return n;
+        }
+      }
+      return null;
+    }
+
+    function sampleColor3(scene) {
+      for (const mat of scene.materials || []) {
+        for (const key of ['emissiveColor', 'albedoColor', 'diffuseColor']) {
+          const c = mat[key];
+          if (c && typeof c.clone === 'function' && 'r' in c) return c;
+        }
+      }
+      return null;
+    }
+
+    function clearHighlight() {
+      for (const m of highlightedMeshes) {
+        try { m.renderOverlay = false; m.renderOutline = false; } catch (e) {}
+      }
+      highlightedMeshes = [];
+    }
+
+    // Direct primitives only — don't recurse into child glTF nodes. Each glTF
+    // node is responsible for its own geometry; selecting a parent shouldn't
+    // light up the whole subtree.
+    function meshesUnder(node) {
+      const out = new Set();
+      if (typeof node.getChildMeshes === 'function') {
+        for (const c of node.getChildMeshes(true)) {     // direct descendants only
+          if (c.getTotalVertices && c.getTotalVertices() > 0) out.add(c);
+        }
+      }
+      if (typeof node.getTotalVertices === 'function' && node.getTotalVertices() > 0) {
+        out.add(node);
+      }
+      return Array.from(out);
+    }
+
+    function applyHighlight() {
+      const scene = getActiveScene();
+      if (!scene) return;
+      clearHighlight();
+      if (!pendingTargets || pendingTargets.length === 0) return;
+      const sample = sampleColor3(scene);
+      const overlay = sample ? sample.clone() : null;
+      const outline = sample ? sample.clone() : null;
+      if (overlay) { overlay.r = 0.25; overlay.g = 0.70; overlay.b = 1.00; }
+      if (outline) { outline.r = 0.10; outline.g = 0.55; outline.b = 1.00; }
+
+      const meshes = new Set();
+      let matchedTargets = 0;
+      for (const t of pendingTargets) {
+        const node = findNodeByName(scene, t.name, t.index);
+        if (!node) continue;
+        matchedTargets++;
+        for (const m of meshesUnder(node)) meshes.add(m);
+      }
+      for (const m of meshes) {
+        try {
+          if (overlay) {
+            m.overlayColor = overlay.clone();
+            m.overlayAlpha = 0.30;
+            m.renderOverlay = true;
+          }
+          if (outline) {
+            m.outlineColor = outline.clone();
+            m.outlineWidth = 0.02;
+            m.renderOutline = true;
+          }
+          highlightedMeshes.push(m);
+        } catch (e) {}
+      }
+      console.log('glb: highlight matched', matchedTargets, '/', pendingTargets.length,
+                  'targets,', highlightedMeshes.length, 'meshes');
+    }
+
+    window.highlightTargets = function (targets) {
+      pendingTargets = Array.isArray(targets) ? targets : [];
+      applyHighlight();
+    };
+
+    // ---------- Picking ----------
+
+    // POINTERTAP fires for both hits and misses, and only on a real click
+    // (no movement between down/up), so camera-drag doesn't trigger it.
+    const POINTER_TAP = 32;
+
+    function installPicker(scene) {
+      if (!scene.onPointerObservable || scene.__glbPickInstalled) return;
+      scene.__glbPickInstalled = true;
+      scene.onPointerObservable.add(function (pi) {
+        if (!pi || pi.type !== POINTER_TAP) return;
+        const pick = pi.pickInfo;
+        if (!pick || !pick.hit || !pick.pickedMesh) {
+          console.log('glb: pick → empty space → clearing selection');
+          postPick({ clear: true });
+          return;
+        }
+        // Pick the MOST specific named ancestor. Start with the picked mesh itself
+        // — some loaders create a Mesh directly for a glTF node, keeping the node's
+        // name. Only walk up if the current name is a primitive wrapper (matches
+        // `_primitive<N>` / `.primitive<N>` / `_primitive` suffixes the BabylonJS
+        // glTF loader uses) or `__root__`.
+        let walk = pick.pickedMesh;
+        let payload = null;
+        while (walk) {
+          if (walk.name && walk.name !== '__root__'
+              && !/[._]primitive\d*$/.test(walk.name)) {
+            payload = { name: walk.name };
+            break;
+          }
+          walk = walk.parent;
+        }
+        console.log('glb: pick →', pick.pickedMesh.name,
+                    '→ posting:', payload && payload.name);
+        if (payload) postPick(payload);
+        else postPick({ clear: true });
+      });
+    }
+
+    function postPick(payload) {
+      if (window.webkit && window.webkit.messageHandlers
+          && window.webkit.messageHandlers.glbpick) {
+        window.webkit.messageHandlers.glbpick.postMessage(payload);
+      }
+    }
+
+    // ---------- External API ----------
+
+    window.reloadModel = function () {
+      __dumped = false;
+      const url = 'model://current.glb?v=' + Date.now();
+      fetch(url).then(function (r) {
+        if (r.status === 200) {
+          document.body.classList.add('has-model');
+          makeViewer(url);
+        } else {
+          document.body.classList.remove('has-model');
+          makeViewer(null);
+        }
+      }).catch(function () {
+        document.body.classList.remove('has-model');
+      });
+    };
+
+    window.setMSAA = function (enabled) {
+      currentMSAA = !!enabled;
+      if (getActiveTag()) window.reloadModel();
+    };
+
+    window.addEventListener('resize', function () {
+      const v = getActiveViewer();
+      if (v && v.engine) v.engine.resize();
+    });
+  </script>
+</body>
+</html>

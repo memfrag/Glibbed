@@ -1,0 +1,5 @@
+package: babylonjs-viewer
+version: 7.42.0
+sha256: 0e0930d7a345e6bf5f005619801f8d3c8c8333fac353df5b7f350b6f2aa20dbc
+source: https://www.npmjs.com/package/babylonjs-viewer
+license: see babylon.viewer.js.LICENSE.txt
