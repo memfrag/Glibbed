@@ -29,7 +29,11 @@
     'use strict';
 
     let currentMSAA = true;
-    let pendingTargets = [];        // [{index, name}]
+    let currentWireframe = false;
+    let currentBoundingBox = false;
+    let currentBackground = null;    // null = use viewer's default (skybox visible)
+    let initialClearColor = null;    // snapshot of the viewer's default clear color
+    let pendingTargets = [];         // [{index, name}]
     let highlightedMeshes = [];
 
     function getActiveTag() { return document.querySelector('babylon'); }
@@ -106,13 +110,118 @@
         viewer.onModelLoadedObservable.add(function () {
           const scene = viewer.sceneManager && viewer.sceneManager.scene;
           if (scene) {
+            // Snapshot the viewer's default clear color before we override it
+            // so we can restore it when the user disables custom background.
+            if (!initialClearColor && scene.clearColor && scene.clearColor.clone) {
+              initialClearColor = scene.clearColor.clone();
+            }
             installPicker(scene);
             dumpSceneOnce(scene);
+            applyBackground(scene, viewer);
+            applyWireframe(scene);
+            applyBoundingBox(scene);
             applyHighlight();
           }
         });
       }
     }
+
+    // ---------- Background color ----------
+
+    // Parse "#RRGGBB" → {r,g,b} in 0..1
+    function parseHex(hex) {
+      if (!hex) return null;
+      const s = hex.replace('#', '');
+      if (s.length !== 6) return null;
+      const n = parseInt(s, 16);
+      if (Number.isNaN(n)) return null;
+      return { r: ((n >> 16) & 0xff) / 255,
+               g: ((n >> 8)  & 0xff) / 255,
+               b: (n         & 0xff) / 255 };
+    }
+
+    // When `currentBackground` is a hex string, use it as clearColor and hide the
+    // env helper's skybox/ground so it actually shows. When `currentBackground`
+    // is null, restore the viewer's default clear color and re-show the skybox.
+    function applyBackground(scene, viewer) {
+      if (!scene) return;
+      viewer = viewer || getActiveViewer();
+      const env = viewer && viewer.sceneManager && viewer.sceneManager.environmentHelper;
+
+      if (currentBackground == null) {
+        // Restore default.
+        try {
+          if (initialClearColor && scene.clearColor) {
+            scene.clearColor.r = initialClearColor.r;
+            scene.clearColor.g = initialClearColor.g;
+            scene.clearColor.b = initialClearColor.b;
+            if ('a' in scene.clearColor && 'a' in initialClearColor) {
+              scene.clearColor.a = initialClearColor.a;
+            }
+          }
+        } catch (e) {}
+        if (env) {
+          try { if (env.skybox) env.skybox.isVisible = true; } catch (e) {}
+          try { if (env.ground) env.ground.isVisible = true; } catch (e) {}
+        }
+        return;
+      }
+
+      const rgb = parseHex(currentBackground);
+      if (!rgb) return;
+      try {
+        if (scene.clearColor && scene.clearColor.clone) {
+          const c = scene.clearColor.clone();
+          c.r = rgb.r; c.g = rgb.g; c.b = rgb.b;
+          if ('a' in c) c.a = 1;
+          scene.clearColor = c;
+        }
+      } catch (e) { console.warn('glb: clearColor set failed', e); }
+      if (env) {
+        try { if (env.skybox) env.skybox.isVisible = false; } catch (e) {}
+        try { if (env.ground) env.ground.isVisible = false; } catch (e) {}
+      }
+    }
+
+    // An empty string from Swift means "use the viewer default" (no override).
+    window.setBackground = function (hex) {
+      if (typeof hex !== 'string' || hex === '') {
+        currentBackground = null;
+      } else {
+        currentBackground = hex;
+      }
+      const v = getActiveViewer();
+      const scene = v && v.sceneManager && v.sceneManager.scene;
+      if (scene) applyBackground(scene, v);
+    };
+
+    // ---------- Wireframe ----------
+
+    function applyWireframe(scene) {
+      if (!scene) return;
+      for (const mat of scene.materials || []) {
+        try { mat.wireframe = currentWireframe; } catch (e) {}
+      }
+    }
+
+    window.setWireframe = function (enabled) {
+      currentWireframe = !!enabled;
+      applyWireframe(getActiveScene());
+    };
+
+    // ---------- Bounding box ----------
+
+    function applyBoundingBox(scene) {
+      if (!scene) return;
+      for (const m of scene.meshes || []) {
+        try { m.showBoundingBox = currentBoundingBox; } catch (e) {}
+      }
+    }
+
+    window.setBoundingBox = function (enabled) {
+      currentBoundingBox = !!enabled;
+      applyBoundingBox(getActiveScene());
+    };
 
     let __dumped = false;
     function dumpSceneOnce(scene) {
@@ -235,11 +344,18 @@
     // POINTERTAP fires for both hits and misses, and only on a real click
     // (no movement between down/up), so camera-drag doesn't trigger it.
     const POINTER_TAP = 32;
+    const POINTER_DOUBLETAP = 64;
 
     function installPicker(scene) {
       if (!scene.onPointerObservable || scene.__glbPickInstalled) return;
       scene.__glbPickInstalled = true;
       scene.onPointerObservable.add(function (pi) {
+        // Double-tap: zoom the camera onto the picked mesh.
+        if (pi && pi.type === POINTER_DOUBLETAP) {
+          const pick = pi.pickInfo;
+          if (pick && pick.hit && pick.pickedMesh) focusCameraOn(pick.pickedMesh);
+          return;
+        }
         if (!pi || pi.type !== POINTER_TAP) return;
         const pick = pi.pickInfo;
         if (!pick || !pick.hit || !pick.pickedMesh) {
@@ -274,6 +390,33 @@
           && window.webkit.messageHandlers.glbpick) {
         window.webkit.messageHandlers.glbpick.postMessage(payload);
       }
+    }
+
+    // Frame the camera on `mesh` (or its closest non-root ancestor that has
+    // geometry). Uses Babylon's FramingBehavior when available; otherwise falls
+    // back to setting ArcRotateCamera target/radius from the bounding info.
+    function focusCameraOn(mesh) {
+      const v = getActiveViewer();
+      if (!v || !v.sceneManager) return;
+      // Prefer the parent TransformNode for hierarchical framing.
+      let target = mesh;
+      const fb = v.sceneManager.framingBehavior;
+      if (fb && typeof fb.zoomOnMeshHierarchy === 'function') {
+        try { fb.zoomOnMeshHierarchy(target, false); return; } catch (e) {}
+      }
+      if (fb && typeof fb.zoomOnMesh === 'function') {
+        try { fb.zoomOnMesh(target, false); return; } catch (e) {}
+      }
+      // Manual fallback: set ArcRotateCamera target + radius from bounding info.
+      const camera = v.sceneManager.camera;
+      if (!camera || !target.getBoundingInfo) return;
+      try {
+        const bb = target.getBoundingInfo().boundingBox;
+        const center = bb.centerWorld;
+        const radius = bb.extendSizeWorld.length() * 2.2;
+        if (typeof camera.setTarget === 'function') camera.setTarget(center);
+        if ('radius' in camera) camera.radius = Math.max(radius, 0.5);
+      } catch (e) { console.warn('focus fallback failed', e); }
     }
 
     // ---------- External API ----------

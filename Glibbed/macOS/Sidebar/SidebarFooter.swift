@@ -7,10 +7,8 @@ import SwiftUI
 struct SidebarFooter: View {
 
     @Environment(GLBDocument.self) private var document
-    @Environment(AppSettings.self) private var settings
 
     var body: some View {
-        @Bindable var settings = settings
         HStack(spacing: 6) {
             if let name = filename {
                 Image(systemName: "doc")
@@ -30,21 +28,6 @@ struct SidebarFooter: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
-
-            Menu {
-                Toggle("Anti-aliasing (MSAA)", isOn: $settings.viewerMSAAEnabled)
-                Divider()
-                SettingsLink {
-                    Label("Settings…", systemImage: "gearshape")
-                }
-            } label: {
-                Image(systemName: "gearshape")
-                    .foregroundStyle(.secondary)
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help("Viewer settings")
         }
         .padding(.horizontal, 12)
         .frame(height: 32)

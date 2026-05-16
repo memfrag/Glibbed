@@ -13,8 +13,16 @@ struct GeneralSettingsTab: View {
         Form {
             Section("Viewer") {
                 Toggle("Anti-aliasing (MSAA)", isOn: $settings.viewerMSAAEnabled)
-                Text("Multisample anti-aliasing makes geometry edges smoother. "
-                     + "Reduces performance slightly on dense scenes.")
+                Toggle("Wireframe", isOn: $settings.viewerWireframe)
+                Toggle("Show bounding boxes", isOn: $settings.viewerBoundingBox)
+                ColorPicker("Background",
+                            selection: Binding(
+                                get: { Color(hex: settings.viewerBackgroundHex) },
+                                set: { settings.viewerBackgroundHex =
+                                       $0.toHex() ?? settings.viewerBackgroundHex }
+                            ),
+                            supportsOpacity: false)
+                Text("Double-click a mesh in the viewer to frame the camera on it.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

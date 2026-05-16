@@ -20,7 +20,11 @@ extension AppSettings {
     @MainActor public static func mock() -> AppSettings {
         let store = InMemoryKeyValueStore(keyedBy: Key.self, initialContent: [
             .colorScheme: AppColorScheme.system,
-            .viewerMSAAEnabled: true
+            .viewerMSAAEnabled: true,
+            .viewerWireframe: false,
+            .viewerBoundingBox: false,
+            .viewerBackgroundHex: "#1A1A1A",
+            .viewerBackgroundCustom: false
         ])
         return AppSettings(store: store.eraseToAnyKeyValueStore())
     }

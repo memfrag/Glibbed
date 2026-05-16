@@ -15,6 +15,11 @@ struct ModelViewerPane: View {
             ModelViewerWebView(
                 revision: document.modelRevision,
                 msaa: settings.viewerMSAAEnabled,
+                wireframe: settings.viewerWireframe,
+                boundingBox: settings.viewerBoundingBox,
+                backgroundHex: settings.viewerBackgroundCustom
+                                ? settings.viewerBackgroundHex
+                                : "",        // empty → JS restores default
                 highlightTargetsJSON: highlightTargetsJSON,
                 bytesSnapshot: document.bytesSnapshot,
                 onPick: { name in

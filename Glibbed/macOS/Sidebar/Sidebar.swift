@@ -9,8 +9,10 @@ import GLBKit
 struct Sidebar: View {
 
     @Environment(GLBDocument.self) private var document
+    @Environment(AppSettings.self) private var settings
 
     @State private var isInspectorPresented: Bool = true
+    @State private var showingViewerSettings: Bool = false
 
     /// IDs of expanded rows. Maintained for the lifetime of the loaded session,
     /// reset when a new file is opened (see `.onChange` below).
@@ -18,6 +20,7 @@ struct Sidebar: View {
 
     var body: some View {
         @Bindable var doc = document
+        @Bindable var settings = settings
         NavigationSplitView {
             Group {
                 if document.loadingURL != nil {
@@ -82,6 +85,17 @@ struct Sidebar: View {
                     Label("Open", systemImage: "folder")
                 }
             }
+            ToolbarSpacer()
+            ToolbarItem(placement: .secondaryAction) {
+                Button { showingViewerSettings.toggle() } label: {
+                    Label("Viewer settings", systemImage: "gearshape")
+                }
+                .help("Viewer settings")
+                .popover(isPresented: $showingViewerSettings, arrowEdge: .bottom) {
+                    ViewerSettingsPopover()
+                }
+            }
+            ToolbarSpacer()
             ToolbarItem(placement: .automatic) {
                 Button { isInspectorPresented.toggle() } label: {
                     Label("Toggle Inspector", systemImage: "sidebar.trailing")

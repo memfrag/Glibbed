@@ -14,9 +14,10 @@ struct SettingsWindow: Scene {
     var body: some Scene {
         Settings {
             tabs
+                .appEnvironment(.default)
         }
     }
-    
+
     @ViewBuilder var tabs: some View {
         TabView {
             GeneralSettingsTab()
@@ -27,5 +28,5 @@ struct SettingsWindow: Scene {
         }
         .padding(20)
         .frame(width: 375, height: 150)
-    }    
+    }
 }
