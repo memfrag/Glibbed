@@ -19,6 +19,10 @@ struct ModelViewerWebView: NSViewRepresentable {
     let wireframe: Bool
     let boundingBox: Bool
     let backgroundHex: String
+    let highlightStyle: String     // "none" | "outline" | "overlay" | "both"
+    let highlightOverlayHex: String
+    let highlightOverlayOpacity: Double
+    let highlightOutlineHex: String
     let highlightTargetsJSON: String
     let bytesSnapshot: GLBBytesSnapshot
     let onPick: @MainActor (String?) -> Void
@@ -51,6 +55,10 @@ struct ModelViewerWebView: NSViewRepresentable {
         coord.wantedWireframe = wireframe
         coord.wantedBoundingBox = boundingBox
         coord.wantedBackground = backgroundHex
+        coord.wantedHighlightStyle = highlightStyle
+        coord.wantedHighlightOverlay = highlightOverlayHex
+        coord.wantedHighlightOverlayOpacity = highlightOverlayOpacity
+        coord.wantedHighlightOutline = highlightOutlineHex
         coord.wantedHighlight = highlightTargetsJSON
         coord.sync(web)
     }
@@ -68,6 +76,10 @@ struct ModelViewerWebView: NSViewRepresentable {
         var wantedWireframe: Bool = false
         var wantedBoundingBox: Bool = false
         var wantedBackground: String = ""
+        var wantedHighlightStyle: String = "both"
+        var wantedHighlightOverlay: String = "#40B3FF"
+        var wantedHighlightOverlayOpacity: Double = 0.30
+        var wantedHighlightOutline: String = "#1A8CFF"
         var wantedHighlight: String = "[]"
 
         // Last values pushed to the page
@@ -76,6 +88,10 @@ struct ModelViewerWebView: NSViewRepresentable {
         var lastWireframe: Bool?
         var lastBoundingBox: Bool?
         var lastBackground: String?
+        var lastHighlightStyle: String?
+        var lastHighlightOverlay: String?
+        var lastHighlightOverlayOpacity: Double?
+        var lastHighlightOutline: String?
         var lastHighlight: String?
 
         var onPick: (@MainActor (String?) -> Void)?
@@ -119,6 +135,33 @@ struct ModelViewerWebView: NSViewRepresentable {
                 lastBackground = wantedBackground
                 let escaped = wantedBackground.replacingOccurrences(of: "\"", with: "")
                 let js = "typeof window.setBackground === 'function' && window.setBackground(\"\(escaped)\")"
+                web.evaluateJavaScript(js, completionHandler: nil)
+            }
+
+            if lastHighlightStyle != wantedHighlightStyle {
+                lastHighlightStyle = wantedHighlightStyle
+                let js = "typeof window.setHighlightStyle === 'function' && window.setHighlightStyle(\"\(wantedHighlightStyle)\")"
+                web.evaluateJavaScript(js, completionHandler: nil)
+            }
+
+            if lastHighlightOverlay != wantedHighlightOverlay {
+                lastHighlightOverlay = wantedHighlightOverlay
+                let hex = wantedHighlightOverlay.replacingOccurrences(of: "\"", with: "")
+                let js = "typeof window.setHighlightOverlayColor === 'function' && window.setHighlightOverlayColor(\"\(hex)\")"
+                web.evaluateJavaScript(js, completionHandler: nil)
+            }
+
+            if lastHighlightOverlayOpacity != wantedHighlightOverlayOpacity {
+                lastHighlightOverlayOpacity = wantedHighlightOverlayOpacity
+                let clamped = min(max(wantedHighlightOverlayOpacity, 0), 1)
+                let js = "typeof window.setHighlightOverlayOpacity === 'function' && window.setHighlightOverlayOpacity(\(clamped))"
+                web.evaluateJavaScript(js, completionHandler: nil)
+            }
+
+            if lastHighlightOutline != wantedHighlightOutline {
+                lastHighlightOutline = wantedHighlightOutline
+                let hex = wantedHighlightOutline.replacingOccurrences(of: "\"", with: "")
+                let js = "typeof window.setHighlightOutlineColor === 'function' && window.setHighlightOutlineColor(\"\(hex)\")"
                 web.evaluateJavaScript(js, completionHandler: nil)
             }
 

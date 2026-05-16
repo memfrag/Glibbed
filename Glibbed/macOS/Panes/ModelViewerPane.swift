@@ -20,6 +20,10 @@ struct ModelViewerPane: View {
                 backgroundHex: settings.viewerBackgroundCustom
                                 ? settings.viewerBackgroundHex
                                 : "",        // empty → JS restores default
+                highlightStyle: settings.viewerHighlightStyle.rawValue,
+                highlightOverlayHex: settings.viewerHighlightOverlayHex,
+                highlightOverlayOpacity: settings.viewerHighlightOverlayOpacity,
+                highlightOutlineHex: settings.viewerHighlightOutlineHex,
                 highlightTargetsJSON: highlightTargetsJSON,
                 bytesSnapshot: document.bytesSnapshot,
                 onPick: { name in
@@ -33,8 +37,10 @@ struct ModelViewerPane: View {
     // MARK: - Highlight payload
 
     /// Builds a JSON array of `{index, name}` objects describing every glTF node
-    /// that should be highlighted given the current sidebar selection.
+    /// that should be highlighted given the current sidebar selection. Returns
+    /// an empty array when the user has disabled selection highlighting.
     private var highlightTargetsJSON: String {
+        guard settings.viewerHighlightStyle != .none else { return "[]" }
         let indices = highlightNodeIndices
         guard !indices.isEmpty, let file = document.file else { return "[]" }
         let nodes = file.gltf.nodes ?? []

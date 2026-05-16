@@ -38,6 +38,18 @@ import KeyValueStore
         /// When false, the viewer uses its default background (skybox + IBL).
         case viewerBackgroundCustom
 
+        /// Visual style for the selection highlight in the 3D viewer.
+        case viewerHighlightStyle
+
+        /// Hex color (#RRGGBB) used for the selection overlay fill.
+        case viewerHighlightOverlayHex
+
+        /// Hex color (#RRGGBB) used for the selection outline stroke.
+        case viewerHighlightOutlineHex
+
+        /// Opacity of the selection overlay fill (0…1).
+        case viewerHighlightOverlayOpacity
+
         // <-- (1 / 3) Add key for new property here
     }
 
@@ -87,6 +99,35 @@ import KeyValueStore
         }
     }
 
+    /// Visual style for marking the selected node/mesh in the 3D viewer.
+    /// Default `.both` (outline + translucent overlay).
+    public var viewerHighlightStyle: HighlightStyle {
+        didSet {
+            store.save(viewerHighlightStyle, for: .viewerHighlightStyle)
+        }
+    }
+
+    /// Hex color used for the selection overlay fill. Default `#40B3FF`.
+    public var viewerHighlightOverlayHex: String {
+        didSet {
+            store.save(viewerHighlightOverlayHex, for: .viewerHighlightOverlayHex)
+        }
+    }
+
+    /// Hex color used for the selection outline stroke. Default `#1A8CFF`.
+    public var viewerHighlightOutlineHex: String {
+        didSet {
+            store.save(viewerHighlightOutlineHex, for: .viewerHighlightOutlineHex)
+        }
+    }
+
+    /// Opacity (0…1) of the selection overlay fill. Default `0.30`.
+    public var viewerHighlightOverlayOpacity: Double {
+        didSet {
+            store.save(viewerHighlightOverlayOpacity, for: .viewerHighlightOverlayOpacity)
+        }
+    }
+
     // <-- (2 / 3) Add property for new property here
 
     // MARK: Setup
@@ -108,6 +149,10 @@ import KeyValueStore
         viewerBoundingBox = self.store.load(.viewerBoundingBox, default: false)
         viewerBackgroundHex = self.store.load(.viewerBackgroundHex, default: "#1A1A1A")
         viewerBackgroundCustom = self.store.load(.viewerBackgroundCustom, default: false)
+        viewerHighlightStyle = self.store.load(.viewerHighlightStyle, default: .both)
+        viewerHighlightOverlayHex = self.store.load(.viewerHighlightOverlayHex, default: "#40B3FF")
+        viewerHighlightOutlineHex = self.store.load(.viewerHighlightOutlineHex, default: "#1A8CFF")
+        viewerHighlightOverlayOpacity = self.store.load(.viewerHighlightOverlayOpacity, default: 0.30)
 
         // <-- (3 / 3) Add initializer for new property here.
     }

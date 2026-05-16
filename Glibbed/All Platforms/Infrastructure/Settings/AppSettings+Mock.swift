@@ -24,7 +24,11 @@ extension AppSettings {
             .viewerWireframe: false,
             .viewerBoundingBox: false,
             .viewerBackgroundHex: "#1A1A1A",
-            .viewerBackgroundCustom: false
+            .viewerBackgroundCustom: false,
+            .viewerHighlightStyle: HighlightStyle.both,
+            .viewerHighlightOverlayHex: "#40B3FF",
+            .viewerHighlightOutlineHex: "#1A8CFF",
+            .viewerHighlightOverlayOpacity: 0.30
         ])
         return AppSettings(store: store.eraseToAnyKeyValueStore())
     }

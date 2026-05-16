@@ -31,6 +31,12 @@ struct MeshInspector: View {
                         }
                     }
 
+                    if let gltf = document.file?.gltf,
+                       let bounds = MeshBoundsCalculator.localBounds(of: mesh, in: gltf) {
+                        Divider()
+                        BoundsSection(title: "Bounds (local)", bounds: bounds)
+                    }
+
                     let materialIndices = orderedUniqueMaterialIndices(in: mesh)
                     if !materialIndices.isEmpty {
                         Divider()

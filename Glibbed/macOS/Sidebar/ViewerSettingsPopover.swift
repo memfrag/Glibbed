@@ -16,6 +16,37 @@ struct ViewerSettingsPopover: View {
             Toggle("Anti-aliasing (MSAA)", isOn: $settings.viewerMSAAEnabled)
             Toggle("Wireframe", isOn: $settings.viewerWireframe)
             Toggle("Show bounding boxes", isOn: $settings.viewerBoundingBox)
+            Picker("Highlight style", selection: $settings.viewerHighlightStyle) {
+                ForEach(HighlightStyle.allCases, id: \.self) { style in
+                    Text(style.displayName).tag(style)
+                }
+            }
+            ColorPicker("Overlay color",
+                        selection: Binding(
+                            get: { Color(hex: settings.viewerHighlightOverlayHex) },
+                            set: { settings.viewerHighlightOverlayHex =
+                                   $0.toHex() ?? settings.viewerHighlightOverlayHex }
+                        ),
+                        supportsOpacity: false)
+                .disabled(!styleUsesOverlay(settings.viewerHighlightStyle))
+            LabeledContent("Overlay opacity") {
+                HStack(spacing: 6) {
+                    Slider(value: $settings.viewerHighlightOverlayOpacity, in: 0...1)
+                    Text("\(Int((settings.viewerHighlightOverlayOpacity * 100).rounded()))%")
+                        .font(.caption.monospaced())
+                        .frame(width: 36, alignment: .trailing)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .disabled(!styleUsesOverlay(settings.viewerHighlightStyle))
+            ColorPicker("Outline color",
+                        selection: Binding(
+                            get: { Color(hex: settings.viewerHighlightOutlineHex) },
+                            set: { settings.viewerHighlightOutlineHex =
+                                   $0.toHex() ?? settings.viewerHighlightOutlineHex }
+                        ),
+                        supportsOpacity: false)
+                .disabled(!styleUsesOutline(settings.viewerHighlightStyle))
 
             Divider()
 
@@ -37,5 +68,12 @@ struct ViewerSettingsPopover: View {
         }
         .padding(16)
         .frame(width: 280)
+    }
+
+    private func styleUsesOverlay(_ s: HighlightStyle) -> Bool {
+        s == .overlay || s == .both
+    }
+    private func styleUsesOutline(_ s: HighlightStyle) -> Bool {
+        s == .outline || s == .both
     }
 }

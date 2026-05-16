@@ -33,6 +33,10 @@
     let currentBoundingBox = false;
     let currentBackground = null;    // null = use viewer's default (skybox visible)
     let initialClearColor = null;    // snapshot of the viewer's default clear color
+    let currentHighlightStyle = 'both';  // 'none' | 'outline' | 'overlay' | 'both'
+    let currentHighlightOverlay = '#40B3FF';
+    let currentHighlightOverlayOpacity = 0.30;
+    let currentHighlightOutline = '#1A8CFF';
     let pendingTargets = [];         // [{index, name}]
     let highlightedMeshes = [];
 
@@ -300,12 +304,17 @@
       const scene = getActiveScene();
       if (!scene) return;
       clearHighlight();
+      if (currentHighlightStyle === 'none') return;
       if (!pendingTargets || pendingTargets.length === 0) return;
+      const useOverlay = currentHighlightStyle === 'overlay' || currentHighlightStyle === 'both';
+      const useOutline = currentHighlightStyle === 'outline' || currentHighlightStyle === 'both';
       const sample = sampleColor3(scene);
-      const overlay = sample ? sample.clone() : null;
-      const outline = sample ? sample.clone() : null;
-      if (overlay) { overlay.r = 0.25; overlay.g = 0.70; overlay.b = 1.00; }
-      if (outline) { outline.r = 0.10; outline.g = 0.55; outline.b = 1.00; }
+      const overlay = useOverlay && sample ? sample.clone() : null;
+      const outline = useOutline && sample ? sample.clone() : null;
+      const overlayRGB = parseHex(currentHighlightOverlay);
+      const outlineRGB = parseHex(currentHighlightOutline);
+      if (overlay && overlayRGB) { overlay.r = overlayRGB.r; overlay.g = overlayRGB.g; overlay.b = overlayRGB.b; }
+      if (outline && outlineRGB) { outline.r = outlineRGB.r; outline.g = outlineRGB.g; outline.b = outlineRGB.b; }
 
       const meshes = new Set();
       let matchedTargets = 0;
@@ -319,7 +328,7 @@
         try {
           if (overlay) {
             m.overlayColor = overlay.clone();
-            m.overlayAlpha = 0.30;
+            m.overlayAlpha = currentHighlightOverlayOpacity;
             m.renderOverlay = true;
           }
           if (outline) {
@@ -330,12 +339,39 @@
           highlightedMeshes.push(m);
         } catch (e) {}
       }
-      console.log('glb: highlight matched', matchedTargets, '/', pendingTargets.length,
+      console.log('glb: highlight (' + currentHighlightStyle + ') matched',
+                  matchedTargets, '/', pendingTargets.length,
                   'targets,', highlightedMeshes.length, 'meshes');
     }
 
     window.highlightTargets = function (targets) {
       pendingTargets = Array.isArray(targets) ? targets : [];
+      applyHighlight();
+    };
+
+    window.setHighlightStyle = function (style) {
+      const allowed = ['none', 'outline', 'overlay', 'both'];
+      if (allowed.indexOf(style) === -1) return;
+      currentHighlightStyle = style;
+      applyHighlight();
+    };
+
+    window.setHighlightOverlayColor = function (hex) {
+      if (typeof hex !== 'string' || !parseHex(hex)) return;
+      currentHighlightOverlay = hex;
+      applyHighlight();
+    };
+
+    window.setHighlightOutlineColor = function (hex) {
+      if (typeof hex !== 'string' || !parseHex(hex)) return;
+      currentHighlightOutline = hex;
+      applyHighlight();
+    };
+
+    window.setHighlightOverlayOpacity = function (alpha) {
+      const n = Number(alpha);
+      if (!isFinite(n)) return;
+      currentHighlightOverlayOpacity = Math.max(0, Math.min(1, n));
       applyHighlight();
     };
 

@@ -35,6 +35,12 @@ struct NodeInspector: View {
                         MeshSummary(meshIndex: meshIdx)
                     }
 
+                    if let file = document.file,
+                       let bounds = NodeBoundsCalculator.worldBounds(forNodeIndex: index, in: file) {
+                        Divider()
+                        BoundsSection(title: "Bounds (world)", bounds: bounds)
+                    }
+
                     if node.translation != nil || node.rotation != nil ||
                        node.scale != nil || node.matrix != nil {
                         Divider()
