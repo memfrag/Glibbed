@@ -40,7 +40,11 @@ struct SidebarFooter: View {
     }
 }
 
+#if DEBUG
+
 #Preview {
     SidebarFooter()
         .previewEnvironment()
 }
+
+#endif

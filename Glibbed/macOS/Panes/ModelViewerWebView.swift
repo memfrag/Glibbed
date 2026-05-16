@@ -183,17 +183,20 @@ struct ModelViewerWebView: NSViewRepresentable {
 
         // MARK: - WKScriptMessageHandler
 
-        nonisolated func userContentController(
+        // `message.body` is main-actor-isolated in recent SDKs, so this method
+        // runs on the main actor (WebKit calls it on the main thread anyway).
+        @MainActor
+        func userContentController(
             _ userContentController: WKUserContentController,
             didReceive message: WKScriptMessage
         ) {
             guard let dict = message.body as? [String: Any] else { return }
             if dict["clear"] as? Bool == true {
-                Task { @MainActor in self.onPick?(nil) }
+                onPick?(nil)
                 return
             }
             if let name = dict["name"] as? String {
-                Task { @MainActor in self.onPick?(name) }
+                onPick?(name)
             }
         }
     }
