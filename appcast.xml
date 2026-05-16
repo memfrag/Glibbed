@@ -1,0 +1,15 @@
+<?xml version="1.0" standalone="yes"?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>Glibbed</title>
+        <item>
+            <title>1.0.0</title>
+            <pubDate>Sat, 16 May 2026 20:35:35 +0200</pubDate>
+            <sparkle:version>1.0.0</sparkle:version>
+            <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <enclosure url="https://github.com/memfrag/Glibbed/releases/download/1.0.0/Glibbed-1.0.0.dmg" length="9836686" type="application/octet-stream" sparkle:edSignature="OPoSbYd4MYaom3IsaopIn/WCgZKczo8RqlKrr0aZAX0hzYYDvojNI6dnmM0aAWvznRbG5mE4R4GCpZQtPXlgAQ=="/>
+        </item>
+    </channel>
+</rss>
