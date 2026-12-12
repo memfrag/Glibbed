@@ -3,6 +3,15 @@
     <channel>
         <title>Glibbed</title>
         <item>
+            <title>1.0.1</title>
+            <pubDate>Sat, 12 Dec 2026 23:22:59 +0100</pubDate>
+            <sparkle:version>1.0.1</sparkle:version>
+            <sparkle:shortVersionString>1.0.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <enclosure url="https://github.com/memfrag/Glibbed/releases/download/1.0.1/Glibbed-1.0.1.dmg" length="9886522" type="application/octet-stream" sparkle:edSignature="EnBKb9LD6fTlFQOKwND+/VkdjkcnaTm5N/U0iDHuLIbTp3QqtJPRcWLwJrcr6R39FbdU7JLzXSo4KInGK0ZPAw=="/>
+        </item>
+        <item>
             <title>1.0.0</title>
             <pubDate>Sat, 16 May 2026 20:35:35 +0200</pubDate>
             <sparkle:version>1.0.0</sparkle:version>
