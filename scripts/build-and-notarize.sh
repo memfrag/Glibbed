@@ -23,7 +23,7 @@ BUNDLE_ID="io.apparata.Glibbed"
 TEAM_ID="DR5YAK7GKS"
 REPO="memfrag/Glibbed"
 KEYCHAIN_PROFILE="notary"
-SPARKLE_VERSION="2.9.1"
+SPARKLE_VERSION="2.10.1"
 ARCH="arm64"
 
 # ---------- paths ----------
